@@ -36,7 +36,7 @@ node scripts/patchDesktop.ts
 To patch an already downloaded `full.distro` instead of downloading it again (works offline):
 
 ```sh
-node scripts/patchDesktop.ts --input full.distro --sha256 sha256-... --version 2.0.2 --output discord-phoenix
+node scripts/patchDesktop.ts --input full.distro --sha256 sha256-... --output discord-phoenix
 ```
 
 ### Building for Android

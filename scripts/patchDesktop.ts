@@ -64,18 +64,19 @@ async function main() {
             architecture: { type: "string", default: process.arch },
             input: { type: "string" },
             sha256: { type: "string" },
-            version: { type: "string" },
             output: { type: "string" },
             help: { type: "boolean", short: "h" }
         }
     });
     if (values.help) {
-        console.log(`Usage: pnpm patch-desktop [--input FILE.distro] [--sha256 HASH] [--version VERSION] [--platform linux|osx|win] [--architecture x64|arm64] [--output PATH]
+        console.log(`
+Usage: pnpm patch-desktop [--input FILE.distro] [--sha256 HASH] [--platform linux|osx|win] [--architecture x64|arm64] [--output PATH]
 
 Without --input, downloads the latest Phoenix build for this computer's platform and architecture.
 With --input, patches an already downloaded full.distro archive instead, which also works offline.
 --sha256 accepts a hex digest or an SRI hash (sha256-…) and verifies the input archive.
-Saves the patched app to a new directory. Use --output FILE.zip to write a ZIP and replace any existing file at that path.`);
+Saves the patched app to a new directory. Use --output FILE.zip to write a ZIP and replace any existing file at that path.`.trim()
+        );
         return;
     }
     const hostPlatforms: Record<string, string> = { darwin: "osx", win32: "win", linux: "linux" };
@@ -84,6 +85,10 @@ Saves the patched app to a new directory. Use --output FILE.zip to write a ZIP a
     if (!isPlatform(platform) || !isArchitecture(arch)) {
         throw new Error("Choose --platform linux|osx|win and --architecture x64|arm64.");
     }
+
+    if (values.input === "") throw new Error("--input cannot be empty");
+    if (values.sha256 === "") throw new Error("--sha256 cannot be empty");
+    if (values.sha256 && !values.input) throw new Error("--sha256 cannot be used without --input");
 
     const expectedSha256 = values.sha256 ? parseSha256(values.sha256) : undefined;
     const input = values.input;
@@ -94,21 +99,21 @@ Saves the patched app to a new directory. Use --output FILE.zip to write a ZIP a
     );
     const source = input
         ? await (async () => {
-              const path = resolve(input);
-              const info = await stat(path).catch(() => undefined);
-              if (!info?.isFile()) {
-                  throw new Error(`Input archive not found: ${input}`);
-              }
-              const archive = await openAsBlob(path);
-              const version = values.version ?? process.env.PHOENIX_VERSION;
-              return {
-                  body: archive.stream(),
-                  sha256: expectedSha256,
-                  size: archive.size,
-                  filename: `discord-phoenix-${version ? `${version}-` : ""}${platform}-${arch}.zip`
-              };
-          })()
+            const path = resolve(input);
+            const info = await stat(path).catch(() => undefined);
+            if (!info?.isFile()) {
+                throw new Error(`Input archive not found: ${input}`);
+            }
+            const archive = await openAsBlob(path);
+            return {
+                body: archive.stream(),
+                sha256: expectedSha256,
+                size: archive.size,
+                filename: `discord-phoenix-${platform}-${arch}.zip`
+            };
+        })()
         : await downloadDesktop(platform, arch);
+
     const { body, sha256, filename, size } = source;
     const output = values.output ?? basename(filename, ".zip");
     const destination = resolve(output);
